@@ -78,6 +78,17 @@ class AuditLog(Base):
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
+class PolicyChunk(Base):
+    """One policy document and its embedding (policies are short, so one chunk each)."""
+    __tablename__ = "policy_chunks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    doc_id: Mapped[str] = mapped_column(String, unique=True, index=True)
+    title: Mapped[str] = mapped_column(String)
+    text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list] = mapped_column(JSON)
+
+
 class Outbox(Base):
     __tablename__ = "outbox"
 

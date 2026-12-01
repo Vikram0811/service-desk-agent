@@ -6,6 +6,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def make_embedder():
+    from app.embeddings import OpenAIEmbedder
+
+    return OpenAIEmbedder()
+
+
 def make_llm():
     from langchain_openai import ChatOpenAI
 

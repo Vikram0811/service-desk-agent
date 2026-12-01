@@ -11,7 +11,7 @@ change it, and the prompt is not what enforces it (see executor.py).
 """
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable
+from typing import Callable, Literal
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -62,9 +62,13 @@ class AddNoteArgs(BaseModel):
     note: str
 
 
+Category = Literal["account", "access", "hardware", "software", "network",
+                   "security", "how-to", "other"]
+
+
 class SetCategoryArgs(BaseModel):
     ticket_id: int
-    category: str
+    category: Category  # fixed list: free text made reporting and evals messy
 
 
 class DraftReplyArgs(BaseModel):
