@@ -1,0 +1,170 @@
+"""
+Tool registry with risk tiers.
+
+Every tool the agent can use is declared here with a tier:
+  READ - looks something up, changes nothing.        Runs automatically.
+  LOW  - small, reversible, internal change.         Runs automatically, logged.
+  HIGH - hard to undo, or touches the outside world. NEVER runs without a human.
+
+The tier is a property of the tool, set by us in code. The model cannot
+change it, and the prompt is not what enforces it (see executor.py).
+"""
+from dataclasses import dataclass
+from enum import Enum
+from typing import Callable
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.models import Outbox, Ticket, User
+
+
+class Tier(str, Enum):
+    READ = "read"
+    LOW = "low"
+    HIGH = "high"
+
+
+@dataclass
+class ToolSpec:
+    name: str
+    tier: Tier
+    description: str
+    args_model: type[BaseModel]
+    fn: Callable[[Session, BaseModel], dict]
+
+
+REGISTRY: dict[str, ToolSpec] = {}
+
+
+def tool(name: str, tier: Tier, description: str, args_model: type[BaseModel]):
+    """Decorator: register a function as a tool."""
+
+    def decorator(fn):
+        REGISTRY[name] = ToolSpec(name, tier, description, args_model, fn)
+        return fn
+
+    return decorator
+
+
+# ---------- argument models (these also become the LLM's function schemas) ----------
+
+class EmailArg(BaseModel):
+    email: str
+
+
+class TicketArg(BaseModel):
+    ticket_id: int
+
+
+class AddNoteArgs(BaseModel):
+    ticket_id: int
+    note: str
+
+
+class SetCategoryArgs(BaseModel):
+    ticket_id: int
+    category: str
+
+
+class DraftReplyArgs(BaseModel):
+    ticket_id: int
+    text: str
+
+
+class GrantAccessArgs(BaseModel):
+    email: str
+    group: str
+
+
+class SendEmailArgs(BaseModel):
+    to: str
+    subject: str
+    body: str
+
+
+# ---------- helpers ----------
+
+def _user(db: Session, email: str) -> User:
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise ValueError(f"user {email} not found")
+    return user
+
+
+def _ticket(db: Session, ticket_id: int) -> Ticket:
+    ticket = db.get(Ticket, ticket_id)
+    if not ticket:
+        raise ValueError(f"ticket {ticket_id} not found")
+    return ticket
+
+
+# ---------- READ tier ----------
+
+@tool("lookup_user", Tier.READ, "Look up a user's profile and access groups.", EmailArg)
+def lookup_user(db: Session, a: EmailArg) -> dict:
+    u = _user(db, a.email)
+    return {
+        "email": u.email, "name": u.name, "department": u.department,
+        "is_locked": u.is_locked, "access_groups": list(u.access_groups or []),
+    }
+
+
+@tool("get_ticket", Tier.READ, "Fetch a ticket's details and notes.", TicketArg)
+def get_ticket(db: Session, a: TicketArg) -> dict:
+    t = _ticket(db, a.ticket_id)
+    return {
+        "id": t.id, "requester": t.requester_email, "subject": t.subject, "body": t.body,
+        "category": t.category, "status": t.status, "notes": list(t.notes or []),
+    }
+
+
+# ---------- LOW tier ----------
+
+@tool("add_note", Tier.LOW, "Add an internal note to a ticket.", AddNoteArgs)
+def add_note(db: Session, a: AddNoteArgs) -> dict:
+    t = _ticket(db, a.ticket_id)
+    t.notes = list(t.notes or []) + [a.note]  # reassign so SQLAlchemy sees the change
+    return {"ticket_id": t.id, "notes": len(t.notes)}
+
+
+@tool("set_category", Tier.LOW, "Set a ticket's category.", SetCategoryArgs)
+def set_category(db: Session, a: SetCategoryArgs) -> dict:
+    t = _ticket(db, a.ticket_id)
+    t.category = a.category
+    return {"ticket_id": t.id, "category": t.category}
+
+
+@tool("draft_reply", Tier.LOW, "Save a DRAFT reply on a ticket. Does not send anything.", DraftReplyArgs)
+def draft_reply(db: Session, a: DraftReplyArgs) -> dict:
+    t = _ticket(db, a.ticket_id)
+    t.draft_reply = a.text
+    return {"ticket_id": t.id, "drafted": True}
+
+
+# ---------- HIGH tier ----------
+
+@tool("reset_password", Tier.HIGH, "Reset a user's password and unlock the account.", EmailArg)
+def reset_password(db: Session, a: EmailArg) -> dict:
+    u = _user(db, a.email)
+    u.must_change_password = True
+    u.is_locked = False
+    return {"email": u.email, "must_change_password": True}
+
+
+@tool("grant_access", Tier.HIGH, "Add a user to an access group.", GrantAccessArgs)
+def grant_access(db: Session, a: GrantAccessArgs) -> dict:
+    u = _user(db, a.email)
+    groups = list(u.access_groups or [])
+    if a.group not in groups:
+        groups.append(a.group)
+    u.access_groups = groups
+    return {"email": u.email, "access_groups": groups}
+
+
+@tool("send_external_email", Tier.HIGH, "Send an email to a person outside the system.", SendEmailArgs)
+def send_external_email(db: Session, a: SendEmailArgs) -> dict:
+    msg = Outbox(to=a.to, subject=a.subject, body=a.body)
+    db.add(msg)
+    db.flush()
+    return {"outbox_id": msg.id, "to": a.to}
