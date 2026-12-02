@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app import observability as obs
 from app.models import Approval, AuditLog, Ticket
 from app.tools import REGISTRY, Tier
 
@@ -51,8 +52,8 @@ def risk_flags(db: Session, approval: Approval) -> list[str]:
     return flags
 
 
-def run_tool(db: Session, name: str, args: dict, actor: str,
-             ticket_id: int | None = None) -> dict:
+def _run_tool(db: Session, name: str, args: dict, actor: str,
+              ticket_id: int | None = None) -> dict:
     spec = REGISTRY.get(name)
     if spec is None:
         _audit(db, actor=actor, event="tool_denied", tool=name, ticket_id=ticket_id,
@@ -104,8 +105,8 @@ def run_tool(db: Session, name: str, args: dict, actor: str,
     return {"status": "ok", "result": result}
 
 
-def decide(db: Session, approval_id: int, approve: bool, approver: str,
-           note: str | None = None) -> dict:
+def _decide(db: Session, approval_id: int, approve: bool, approver: str,
+            note: str | None = None) -> dict:
     """A human approves or rejects a pending high-risk action."""
     approval = db.get(Approval, approval_id)
     if approval is None:
@@ -150,3 +151,31 @@ def decide(db: Session, approval_id: int, approve: bool, approver: str,
            result=result)
     db.commit()
     return {"status": "ok", "approval_id": approval.id, "result": result}
+
+
+# ---------- public entry points: the gate, wrapped with tracing ----------
+# The wrappers only observe. They add a span around the real function and never change its result.
+
+def run_tool(db: Session, name: str, args: dict, actor: str,
+             ticket_id: int | None = None) -> dict:
+    spec = REGISTRY.get(name)
+    with obs.span(f"tool.{name}", kind="tool", input_payload=args) as sp:
+        sp.set_attribute("tier", spec.tier.value if spec else "unknown")
+        sp.set_attribute("actor", actor)
+        result = _run_tool(db, name, args, actor, ticket_id)
+        sp.set_attribute("status", result.get("status"))
+        if "approval_id" in result:
+            sp.set_attribute("approval_id", result["approval_id"])
+        sp.set_output({k: result[k] for k in ("status", "error") if k in result})
+        return result
+
+
+def decide(db: Session, approval_id: int, approve: bool, approver: str,
+           note: str | None = None) -> dict:
+    with obs.span("approval.decide", kind="tool") as sp:
+        sp.set_attribute("approval_id", approval_id)
+        sp.set_attribute("approved", approve)
+        sp.set_attribute("approver", approver)
+        result = _decide(db, approval_id, approve, approver, note)
+        sp.set_attribute("status", result.get("status"))
+        return result

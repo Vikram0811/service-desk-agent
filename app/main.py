@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app import observability as obs
 from app.auth import current_user
 from app.db import SessionLocal, init_db
 from app.executor import decide, risk_flags
@@ -214,7 +215,8 @@ def list_approvals(status: str = Query("pending", pattern="^(pending|all)$"),
 @api.post("/approvals/{approval_id}/decide")
 def decide_approval(approval_id: int, payload: Decision, user: str = Depends(current_user),
                     db: Session = Depends(get_db)):
-    result = decide(db, approval_id, approve=payload.approve, approver=user, note=payload.note)
+    with obs.trace("approval_decision", metadata={"approval_id": approval_id}):
+        result = decide(db, approval_id, approve=payload.approve, approver=user, note=payload.note)
     if result.get("status") == "error":
         code = 404 if "not found" in result["error"] else 409
         raise HTTPException(code, result["error"])

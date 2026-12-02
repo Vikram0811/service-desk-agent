@@ -19,6 +19,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 from sqlalchemy.orm import Session
 
+from app import observability as obs
 from app.executor import run_tool
 from app.models import Ticket
 from app.tools import REGISTRY
@@ -74,8 +75,12 @@ def build_graph(db: Session, llm, ticket_id: int):
     llm_with_tools = llm.bind_tools(tool_schemas())
 
     def agent_node(state: AgentState) -> dict:
-        response = llm_with_tools.invoke(state["messages"])
-        return {"messages": [response], "steps": state["steps"] + 1}
+        step = state["steps"] + 1
+        with obs.span("agent.reason", kind="llm", input_payload={"step": step}) as sp:
+            response = llm_with_tools.invoke(state["messages"])
+            obs.record_llm(sp, response)
+            sp.set_output({"tool_calls": [c.get("name") for c in (getattr(response, "tool_calls", None) or [])]})
+        return {"messages": [response], "steps": step}
 
     def tools_node(state: AgentState) -> dict:
         last = state["messages"][-1]
@@ -106,6 +111,17 @@ def build_graph(db: Session, llm, ticket_id: int):
 
 
 def run_ticket(db: Session, ticket_id: int, llm, policy_context: str = "") -> dict:
+    """The action worker's run, wrapped in a span. The real work is in _run_ticket."""
+    with obs.span("action.run", kind="agent", input_payload={"ticket_id": ticket_id}) as sp:
+        result = _run_ticket(db, ticket_id, llm, policy_context)
+        sp.set_attribute("steps", result["steps"])
+        sp.set_attribute("stopped_by_cap", result["stopped_by_cap"])
+        sp.set_attribute("approvals_requested", len(result["approvals"]))
+        sp.set_output({"final": (result["final"] or "")[:200]})
+        return result
+
+
+def _run_ticket(db: Session, ticket_id: int, llm, policy_context: str = "") -> dict:
     ticket = db.get(Ticket, ticket_id)
     if ticket is None:
         raise ValueError(f"ticket {ticket_id} not found")

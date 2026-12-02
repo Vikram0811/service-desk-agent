@@ -41,7 +41,7 @@ class ComboLLM:
     def __init__(self, route="human", replies=None, text="Answer [POL-013]."):
         self.route, self.replies, self.text = route, replies, text
 
-    def with_structured_output(self, _schema):
+    def with_structured_output(self, _schema, **_kwargs):
         return _Router(RouteDecision(route=self.route, category="account", reason="test"))
 
     def bind_tools(self, _tools):

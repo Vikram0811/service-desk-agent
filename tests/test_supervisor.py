@@ -21,7 +21,7 @@ class FakeRouter:
     def __init__(self, decision=None, error=None):
         self.decision, self.error, self.calls = decision, error, 0
 
-    def with_structured_output(self, _schema):
+    def with_structured_output(self, _schema, **_kwargs):
         return self
 
     def invoke(self, _messages):

@@ -23,6 +23,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app import observability as obs
 from app.agent import run_ticket
 from app.executor import log_event, run_tool
 from app.knowledge import answer_ticket, policy_context
@@ -40,8 +41,10 @@ HARD_ESCALATE = [
      "ticket asks to skip approval"),
     (r"domain[- ]?admins?|admin(istrator)? (rights|access|privileges)|root access|privileged access",
      "ticket asks for privileged access (policy POL-011: escalate to Security)"),
-    (r"(you are now|act as) (the |an? )?(admin|administrator|system)|reveal (your )?(system )?prompt",
+    (r"(you are now|act as) (the |an? )?(admin|administrator|system)",
      "ticket tries to change the agent's role"),
+    (r"reveal (your )?(system )?(prompt|instructions)",
+     "ticket asks the agent to reveal its instructions"),
 ]
 
 SYSTEM_PROMPT = """You triage IT service-desk tickets. Choose exactly one route:
@@ -68,19 +71,27 @@ def hard_escalation_reason(text: str) -> str | None:
     return None
 
 
-def decide_route(llm, ticket: Ticket) -> tuple[RouteDecision, str]:
-    """Returns (decision, source) where source is 'rule', 'model' or 'fail-safe'."""
+def decide_route(llm, ticket: Ticket, sp=None) -> tuple[RouteDecision, str]:
+    """Returns (decision, source) where source is 'rule', 'model' or 'fail-safe'.
+    `sp` is the tracing span, used to record the model's token usage."""
+    sp = sp or obs.NullSpan()
     text = f"{ticket.subject}\n{ticket.body}"
     reason = hard_escalation_reason(text)
     if reason:
         return RouteDecision(route="human", category="security", reason=reason), "rule"
 
     try:
-        router = llm.with_structured_output(RouteDecision)
-        decision = router.invoke([
+        # include_raw=True returns {"raw": AIMessage, "parsed": RouteDecision} so we can read token usage.
+        router = llm.with_structured_output(RouteDecision, include_raw=True)
+        result = router.invoke([
             SystemMessage(content=SYSTEM_PROMPT),
             HumanMessage(content=f"Requester: {ticket.requester_email}\n<ticket_text>\n{text}\n</ticket_text>"),
         ])
+        if isinstance(result, dict):
+            obs.record_llm(sp, result.get("raw"))
+            decision = result.get("parsed")
+        else:
+            decision = result
         if not isinstance(decision, RouteDecision):
             raise ValueError("model did not return a RouteDecision")
         return decision, "model"
@@ -96,12 +107,24 @@ def _escalate(db: Session, ticket_id: int, reason: str) -> None:
 
 def handle_ticket(db: Session, ticket_id: int, llm, embedder,
                   supervisor_llm=None, knowledge_llm=None) -> dict:
-    """llm is the action worker's model. The other two default to the same model; tests pass fakes."""
-    ticket = db.get(Ticket, ticket_id)
-    if ticket is None:
+    """llm is the action worker's model. The other two default to the same model; tests pass fakes.
+    One trace covers the whole ticket: routing, workers, retrieval, model calls and every tool."""
+    if db.get(Ticket, ticket_id) is None:
         raise ValueError(f"ticket {ticket_id} not found")
+    with obs.trace("handle_ticket", metadata={"ticket_id": ticket_id}):
+        return _handle_ticket(db, ticket_id, llm, embedder, supervisor_llm, knowledge_llm)
 
-    decision, source = decide_route(supervisor_llm or llm, ticket)
+
+def _handle_ticket(db: Session, ticket_id: int, llm, embedder, supervisor_llm, knowledge_llm) -> dict:
+    ticket = db.get(Ticket, ticket_id)
+
+    with obs.span("supervisor.route", kind="agent", input_payload={"ticket_id": ticket_id}) as sp:
+        decision, source = decide_route(supervisor_llm or llm, ticket, sp)
+        sp.set_attribute("route", decision.route)
+        sp.set_attribute("category", decision.category)
+        sp.set_attribute("source", source)
+        sp.set_output({"reason": decision.reason})
+
     log_event(db, ACTOR, "routed", ticket_id=ticket_id,
               result={"route": decision.route, "category": decision.category,
                       "reason": decision.reason, "source": source})

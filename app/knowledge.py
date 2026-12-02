@@ -17,6 +17,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy.orm import Session
 
+from app import observability as obs
 from app.embeddings import cosine
 from app.executor import run_tool
 from app.models import PolicyChunk, Ticket
@@ -80,15 +81,34 @@ def policy_context(db: Session, embedder, query: str,
 
 def answer_question(db: Session, llm, embedder, question: str,
                     top_k: int = TOP_K, min_score: float = MIN_SCORE) -> dict:
-    hits = [h for h in search(db, embedder, question, top_k) if h["score"] >= min_score]
+    with obs.span("knowledge.answer", kind="agent", input_payload={"question": question[:200]}) as sp:
+        result = _answer_question(db, llm, embedder, question, top_k, min_score)
+        sp.set_attribute("found", result["found"])
+        sp.set_attribute("reason", result["reason"])
+        sp.set_output({"sources": result["sources"]})
+        return result
+
+
+def _answer_question(db: Session, llm, embedder, question: str, top_k: int, min_score: float) -> dict:
+    with obs.span("knowledge.retrieve", kind="retrieval") as rs:
+        scored = search(db, embedder, question, top_k)
+        hits = [h for h in scored if h["score"] >= min_score]
+        rs.set_attribute("top_score", round(scored[0]["score"], 3) if scored else None)
+        rs.set_attribute("threshold", min_score)
+        rs.set_attribute("kept", len(hits))
+        rs.set_output({"doc_ids": [h["doc_id"] for h in hits]})
+
     if not hits:
         return {"found": False, "answer": None, "sources": [], "reason": "no policy above threshold"}
 
     context = "\n\n".join(f"[{h['doc_id']}] {h['title']}\n{h['text']}" for h in hits)
-    reply = llm.invoke([
-        SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(content=f"Policy excerpts:\n{context}\n\n<question>\n{question}\n</question>"),
-    ])
+    with obs.span("knowledge.generate", kind="llm") as gs:
+        reply = llm.invoke([
+            SystemMessage(content=SYSTEM_PROMPT),
+            HumanMessage(content=f"Policy excerpts:\n{context}\n\n<question>\n{question}\n</question>"),
+        ])
+        obs.record_llm(gs, reply)
+
     text = (reply.content or "").strip()
     if text.upper().startswith("INSUFFICIENT"):
         return {"found": False, "answer": None, "sources": [], "reason": "model said insufficient"}
