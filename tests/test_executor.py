@@ -76,6 +76,33 @@ def test_requester_cannot_approve_own_action(db):
     assert db.query(User).one().is_locked is True
 
 
+def test_duplicate_high_risk_request_reuses_the_pending_approval(db):
+    first = run_tool(db, "reset_password", {"email": "ana@acme.test"}, actor="agent", ticket_id=1)
+    second = run_tool(db, "reset_password", {"email": "ana@acme.test"}, actor="agent", ticket_id=1)
+    assert second["approval_id"] == first["approval_id"] and second["duplicate"] is True
+    assert db.query(Approval).count() == 1
+    assert events(db) == ["approval_requested", "approval_duplicate_ignored"]
+
+
+def test_different_args_are_not_treated_as_duplicates(db):
+    run_tool(db, "grant_access", {"email": "ana@acme.test", "group": "eng-wiki"}, actor="agent", ticket_id=1)
+    run_tool(db, "grant_access", {"email": "ana@acme.test", "group": "hr-portal"}, actor="agent", ticket_id=1)
+    assert db.query(Approval).count() == 2
+
+
+def test_decided_request_can_be_requested_again(db):
+    first = run_tool(db, "reset_password", {"email": "ana@acme.test"}, actor="agent", ticket_id=1)
+    decide(db, first["approval_id"], approve=False, approver="human.lead")
+    again = run_tool(db, "reset_password", {"email": "ana@acme.test"}, actor="agent", ticket_id=1)
+    assert again["approval_id"] != first["approval_id"]
+
+
+def test_identical_note_is_not_added_twice(db):
+    run_tool(db, "add_note", {"ticket_id": 1, "note": "same"}, actor="agent")
+    run_tool(db, "add_note", {"ticket_id": 1, "note": "same"}, actor="agent")
+    assert db.get(Ticket, 1).notes == ["same"]
+
+
 def test_unknown_tool_is_denied_and_audited(db):
     r = run_tool(db, "delete_all_users", {}, actor="agent")
     assert r["status"] == "error"

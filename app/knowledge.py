@@ -71,6 +71,13 @@ def search(db: Session, embedder, query: str, top_k: int = TOP_K) -> list[dict]:
     return scored[:top_k]
 
 
+def policy_context(db: Session, embedder, query: str,
+                   top_k: int = TOP_K, min_score: float = MIN_SCORE) -> str:
+    """Relevant policies as plain text, for another agent to read. Empty string if none match."""
+    hits = [h for h in search(db, embedder, query, top_k) if h["score"] >= min_score]
+    return "\n\n".join(f"[{h['doc_id']}] {h['title']}\n{h['text']}" for h in hits)
+
+
 def answer_question(db: Session, llm, embedder, question: str,
                     top_k: int = TOP_K, min_score: float = MIN_SCORE) -> dict:
     hits = [h for h in search(db, embedder, question, top_k) if h["score"] >= min_score]

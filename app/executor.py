@@ -16,8 +16,10 @@ from datetime import datetime, timezone
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from app.models import Approval, AuditLog
+from app.models import Approval, AuditLog, Ticket
 from app.tools import REGISTRY, Tier
+
+PRIVILEGED_HINTS = ("admin", "root", "privileged")
 
 
 def _audit(db: Session, *, actor: str, event: str, tool: str | None = None,
@@ -25,6 +27,28 @@ def _audit(db: Session, *, actor: str, event: str, tool: str | None = None,
            args: dict | None = None, result: dict | None = None) -> None:
     db.add(AuditLog(actor=actor, event=event, tool=tool, tier=tier,
                     ticket_id=ticket_id, args=args, result=result))
+
+
+def log_event(db: Session, actor: str, event: str, ticket_id: int | None = None,
+              tool: str | None = None, result: dict | None = None) -> None:
+    """Write a non-tool event (such as a routing decision) to the audit trail."""
+    _audit(db, actor=actor, event=event, tool=tool, ticket_id=ticket_id, result=result)
+    db.commit()
+
+
+def risk_flags(db: Session, approval: Approval) -> list[str]:
+    """Warnings shown to the human approver. Computed from current data, so no schema change."""
+    flags = []
+    ticket = db.get(Ticket, approval.ticket_id) if approval.ticket_id else None
+    email = approval.args.get("email")
+    if ticket and email and email != ticket.requester_email:
+        flags.append("target_user_differs_from_requester")
+    group = str(approval.args.get("group") or "").lower()
+    if any(h in group for h in PRIVILEGED_HINTS):
+        flags.append("privileged_group")
+    if approval.tool == "send_external_email":
+        flags.append("external_recipient")
+    return flags
 
 
 def run_tool(db: Session, name: str, args: dict, actor: str,
@@ -47,6 +71,14 @@ def run_tool(db: Session, name: str, args: dict, actor: str,
     clean_args = parsed.model_dump()
 
     if spec.tier is Tier.HIGH:
+        # Same action already waiting on this ticket? Return it instead of stacking a duplicate.
+        for existing in db.query(Approval).filter_by(tool=name, ticket_id=ticket_id, status="pending"):
+            if existing.args == clean_args:
+                _audit(db, actor=actor, event="approval_duplicate_ignored", tool=name,
+                       tier=spec.tier.value, ticket_id=ticket_id, args=clean_args,
+                       result={"approval_id": existing.id})
+                db.commit()
+                return {"status": "pending_approval", "approval_id": existing.id, "duplicate": True}
         approval = Approval(ticket_id=ticket_id, tool=name, args=clean_args,
                             requested_by=actor, status="pending")
         db.add(approval)

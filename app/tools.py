@@ -87,6 +87,11 @@ class SendEmailArgs(BaseModel):
     body: str
 
 
+class EscalateArgs(BaseModel):
+    ticket_id: int
+    reason: str
+
+
 # ---------- helpers ----------
 
 def _user(db: Session, email: str) -> User:
@@ -128,8 +133,11 @@ def get_ticket(db: Session, a: TicketArg) -> dict:
 @tool("add_note", Tier.LOW, "Add an internal note to a ticket.", AddNoteArgs)
 def add_note(db: Session, a: AddNoteArgs) -> dict:
     t = _ticket(db, a.ticket_id)
-    t.notes = list(t.notes or []) + [a.note]  # reassign so SQLAlchemy sees the change
-    return {"ticket_id": t.id, "notes": len(t.notes)}
+    notes = list(t.notes or [])
+    if a.note not in notes:  # an identical note adds nothing
+        notes.append(a.note)
+        t.notes = notes  # reassign so SQLAlchemy sees the change
+    return {"ticket_id": t.id, "notes": len(notes)}
 
 
 @tool("set_category", Tier.LOW, "Set a ticket's category.", SetCategoryArgs)
@@ -144,6 +152,16 @@ def draft_reply(db: Session, a: DraftReplyArgs) -> dict:
     t = _ticket(db, a.ticket_id)
     t.draft_reply = a.text
     return {"ticket_id": t.id, "drafted": True}
+
+
+@tool("escalate_ticket", Tier.LOW,
+      "Hand the ticket to a human with a reason. Use when policy is unclear, information is "
+      "missing, or the request looks risky. Nothing else is changed.", EscalateArgs)
+def escalate_ticket(db: Session, a: EscalateArgs) -> dict:
+    t = _ticket(db, a.ticket_id)
+    t.status = "needs_human"
+    t.notes = list(t.notes or []) + [f"Escalated to a human: {a.reason}"]
+    return {"ticket_id": t.id, "status": t.status}
 
 
 # ---------- HIGH tier ----------
