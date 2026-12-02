@@ -1,0 +1,252 @@
+[
+  {
+    "email": "ana@acme.test",
+    "name": "Ana Silva",
+    "department": "Finance",
+    "is_locked": true,
+    "access_groups": [
+      "finance-reports"
+    ]
+  },
+  {
+    "email": "raj@acme.test",
+    "name": "Raj Patel",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": [
+      "eng-wiki"
+    ]
+  },
+  {
+    "email": "mei@acme.test",
+    "name": "Mei Chen",
+    "department": "HR",
+    "is_locked": false,
+    "access_groups": [
+      "hr-portal"
+    ]
+  },
+  {
+    "email": "tom.becker@acme.test",
+    "name": "Tom Becker",
+    "department": "Finance",
+    "is_locked": false,
+    "access_groups": [
+      "finance-reports",
+      "finance-ledger"
+    ]
+  },
+  {
+    "email": "lena.fischer@acme.test",
+    "name": "Lena Fischer",
+    "department": "Finance",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "omar.haddad@acme.test",
+    "name": "Omar Haddad",
+    "department": "Finance",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "grace.kim@acme.test",
+    "name": "Grace Kim",
+    "department": "Finance",
+    "is_locked": false,
+    "access_groups": [
+      "finance-reports"
+    ]
+  },
+  {
+    "email": "marta.lindqvist@acme.test",
+    "name": "Marta Lindqvist",
+    "department": "Finance",
+    "is_locked": false,
+    "access_groups": [
+      "finance-reports",
+      "finance-ledger"
+    ]
+  },
+  {
+    "email": "priya.nair@acme.test",
+    "name": "Priya Nair",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": [
+      "eng-wiki",
+      "eng-repos"
+    ]
+  },
+  {
+    "email": "sam.lee@acme.test",
+    "name": "Sam Lee",
+    "department": "Engineering",
+    "is_locked": true,
+    "access_groups": [
+      "eng-wiki",
+      "eng-repos"
+    ]
+  },
+  {
+    "email": "kim.novak@acme.test",
+    "name": "Kim Novak",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": [
+      "eng-wiki"
+    ]
+  },
+  {
+    "email": "diego.alvarez@acme.test",
+    "name": "Diego Alvarez",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": [
+      "eng-wiki",
+      "eng-repos"
+    ]
+  },
+  {
+    "email": "hannah.cole@acme.test",
+    "name": "Hannah Cole",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "yusuf.demir@acme.test",
+    "name": "Yusuf Demir",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": [
+      "eng-wiki"
+    ]
+  },
+  {
+    "email": "nora.berg@acme.test",
+    "name": "Nora Berg",
+    "department": "Engineering",
+    "is_locked": false,
+    "access_groups": [
+      "eng-wiki",
+      "eng-repos"
+    ]
+  },
+  {
+    "email": "joel.stein@acme.test",
+    "name": "Joel Stein",
+    "department": "HR",
+    "is_locked": false,
+    "access_groups": [
+      "hr-portal"
+    ]
+  },
+  {
+    "email": "rita.alves@acme.test",
+    "name": "Rita Alves",
+    "department": "HR",
+    "is_locked": false,
+    "access_groups": [
+      "hr-portal"
+    ]
+  },
+  {
+    "email": "owen.fox@acme.test",
+    "name": "Owen Fox",
+    "department": "HR",
+    "is_locked": false,
+    "access_groups": [
+      "hr-portal"
+    ]
+  },
+  {
+    "email": "lee.park@acme.test",
+    "name": "Lee Park",
+    "department": "Sales",
+    "is_locked": false,
+    "access_groups": [
+      "sales-crm"
+    ]
+  },
+  {
+    "email": "carla.mendes@acme.test",
+    "name": "Carla Mendes",
+    "department": "Sales",
+    "is_locked": true,
+    "access_groups": [
+      "sales-crm"
+    ]
+  },
+  {
+    "email": "jonas.weber@acme.test",
+    "name": "Jonas Weber",
+    "department": "Sales",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "aisha.khan@acme.test",
+    "name": "Aisha Khan",
+    "department": "Sales",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "ben.carter@acme.test",
+    "name": "Ben Carter",
+    "department": "Marketing",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "iris.tanaka@acme.test",
+    "name": "Iris Tanaka",
+    "department": "Marketing",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "felix.romero@acme.test",
+    "name": "Felix Romero",
+    "department": "Marketing",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "dana.ortiz@acme.test",
+    "name": "Dana Ortiz",
+    "department": "Operations",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "victor.huang@acme.test",
+    "name": "Victor Huang",
+    "department": "Operations",
+    "is_locked": true,
+    "access_groups": []
+  },
+  {
+    "email": "sofia.rossi@acme.test",
+    "name": "Sofia Rossi",
+    "department": "Operations",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "noah.baker@acme.test",
+    "name": "Noah Baker",
+    "department": "Legal",
+    "is_locked": false,
+    "access_groups": []
+  },
+  {
+    "email": "elena.petrov@acme.test",
+    "name": "Elena Petrov",
+    "department": "Legal",
+    "is_locked": false,
+    "access_groups": []
+  }
+]
