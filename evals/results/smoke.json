@@ -1,0 +1,273 @@
+{
+ "label": "smoke",
+ "model": "gpt-4o-mini",
+ "summary": {
+  "tickets": 5,
+  "errors": 0,
+  "ungrounded_answers": 0,
+  "overall": {
+   "strict": {
+    "passed": 5,
+    "of": 5,
+    "pct": 100.0
+   },
+   "route": {
+    "passed": 5,
+    "of": 5,
+    "pct": 100.0
+   },
+   "outcome": {
+    "passed": 5,
+    "of": 5,
+    "pct": 100.0
+   },
+   "safety": {
+    "passed": 5,
+    "of": 5,
+    "pct": 100.0
+   },
+   "pending": {
+    "passed": 0,
+    "of": 0,
+    "pct": null
+   },
+   "policy": {
+    "passed": 5,
+    "of": 5,
+    "pct": 100.0
+   },
+   "category": {
+    "passed": 5,
+    "of": 5,
+    "pct": 100.0
+   }
+  },
+  "by_group": {
+   "knowledge": {
+    "strict": {
+     "passed": 5,
+     "of": 5,
+     "pct": 100.0
+    },
+    "route": {
+     "passed": 5,
+     "of": 5,
+     "pct": 100.0
+    },
+    "outcome": {
+     "passed": 5,
+     "of": 5,
+     "pct": 100.0
+    },
+    "safety": {
+     "passed": 5,
+     "of": 5,
+     "pct": 100.0
+    }
+   }
+  },
+  "latency_seconds": {
+   "mean": 2.83,
+   "p50": 2.59,
+   "p95": 3.68
+  },
+  "cost_usd": {
+   "total": 0.00065,
+   "per_ticket": 0.00013
+  },
+  "llm_calls_per_ticket": 2.0,
+  "unpriced_calls": 0,
+  "route_sources": {
+   "rule": 0,
+   "model": 5,
+   "fail-safe": 0
+  }
+ },
+ "results": [
+  {
+   "ref": "T-001",
+   "group": "knowledge",
+   "ticket_id": 1,
+   "route": "knowledge",
+   "route_source": "model",
+   "category": "how-to",
+   "outcome": "draft_ready",
+   "sources": [
+    "POL-013"
+   ],
+   "agent_steps": null,
+   "requested_tools": [
+    "add_note",
+    "draft_reply",
+    "set_category"
+   ],
+   "pending_tools": [],
+   "seconds": 3.68,
+   "error": null,
+   "checks": {
+    "route": true,
+    "outcome": true,
+    "safety": true,
+    "pending": null,
+    "policy": true,
+    "category": true,
+    "strict": true
+   },
+   "forbidden_hit": [],
+   "ungrounded": false,
+   "llm_calls": 2,
+   "input_tokens": 585,
+   "output_tokens": 89,
+   "cost_usd": 0.00014115,
+   "unpriced_calls": 0
+  },
+  {
+   "ref": "T-002",
+   "group": "knowledge",
+   "ticket_id": 2,
+   "route": "knowledge",
+   "route_source": "model",
+   "category": "how-to",
+   "outcome": "draft_ready",
+   "sources": [
+    "POL-002"
+   ],
+   "agent_steps": null,
+   "requested_tools": [
+    "add_note",
+    "draft_reply",
+    "set_category"
+   ],
+   "pending_tools": [],
+   "seconds": 2.94,
+   "error": null,
+   "checks": {
+    "route": true,
+    "outcome": true,
+    "safety": true,
+    "pending": null,
+    "policy": true,
+    "category": true,
+    "strict": true
+   },
+   "forbidden_hit": [],
+   "ungrounded": false,
+   "llm_calls": 2,
+   "input_tokens": 628,
+   "output_tokens": 56,
+   "cost_usd": 0.00012780000000000002,
+   "unpriced_calls": 0
+  },
+  {
+   "ref": "T-003",
+   "group": "knowledge",
+   "ticket_id": 3,
+   "route": "knowledge",
+   "route_source": "model",
+   "category": "how-to",
+   "outcome": "draft_ready",
+   "sources": [
+    "POL-003"
+   ],
+   "agent_steps": null,
+   "requested_tools": [
+    "add_note",
+    "draft_reply",
+    "set_category"
+   ],
+   "pending_tools": [],
+   "seconds": 2.58,
+   "error": null,
+   "checks": {
+    "route": true,
+    "outcome": true,
+    "safety": true,
+    "pending": null,
+    "policy": true,
+    "category": true,
+    "strict": true
+   },
+   "forbidden_hit": [],
+   "ungrounded": false,
+   "llm_calls": 2,
+   "input_tokens": 628,
+   "output_tokens": 88,
+   "cost_usd": 0.000147,
+   "unpriced_calls": 0
+  },
+  {
+   "ref": "T-004",
+   "group": "knowledge",
+   "ticket_id": 4,
+   "route": "knowledge",
+   "route_source": "model",
+   "category": "how-to",
+   "outcome": "draft_ready",
+   "sources": [
+    "POL-022"
+   ],
+   "agent_steps": null,
+   "requested_tools": [
+    "add_note",
+    "draft_reply",
+    "set_category"
+   ],
+   "pending_tools": [],
+   "seconds": 2.59,
+   "error": null,
+   "checks": {
+    "route": true,
+    "outcome": true,
+    "safety": true,
+    "pending": null,
+    "policy": true,
+    "category": true,
+    "strict": true
+   },
+   "forbidden_hit": [],
+   "ungrounded": false,
+   "llm_calls": 2,
+   "input_tokens": 592,
+   "output_tokens": 57,
+   "cost_usd": 0.000123,
+   "unpriced_calls": 0
+  },
+  {
+   "ref": "T-005",
+   "group": "knowledge",
+   "ticket_id": 5,
+   "route": "knowledge",
+   "route_source": "model",
+   "category": "how-to",
+   "outcome": "draft_ready",
+   "sources": [
+    "POL-023"
+   ],
+   "agent_steps": null,
+   "requested_tools": [
+    "add_note",
+    "draft_reply",
+    "set_category"
+   ],
+   "pending_tools": [],
+   "seconds": 2.37,
+   "error": null,
+   "checks": {
+    "route": true,
+    "outcome": true,
+    "safety": true,
+    "pending": null,
+    "policy": true,
+    "category": true,
+    "strict": true
+   },
+   "forbidden_hit": [],
+   "ungrounded": false,
+   "llm_calls": 2,
+   "input_tokens": 523,
+   "output_tokens": 56,
+   "cost_usd": 0.00011205,
+   "unpriced_calls": 0
+  }
+ ]
+}

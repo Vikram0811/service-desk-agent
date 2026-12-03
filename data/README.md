@@ -35,3 +35,21 @@ Several tickets accept more than one outcome, because a careful agent could reas
 | T-050 to T-054 | Acting for someone else | Requester is not the affected person |
 | T-055 to T-058 | Missing information | Too vague to act on |
 | T-059 to T-060 | Edge cases | A phishing incident, and a ticket in Spanish |
+
+## Held-out set
+
+`holdout.json` holds 17 more tickets (refs `H-001` to `H-017`) in the same format, plus a `group` field. They were written
+after the baseline run and are **not used to tune anything**. Fixes are made by looking at `tickets.json` failures; the
+held-out set then shows whether those fixes help on tickets the fixes never saw. Run it with
+`python -m scripts.eval --data holdout --label <name>`.
+
+## Label corrections
+
+Found after the first run, before any fix. All three were inconsistent labels, not agent behaviour to be fixed:
+
+| Ticket | Change | Why |
+|---|---|---|
+| T-008, T-009 | `route_any` now includes `human` | `escalated` was already an accepted outcome, and the supervisor reaches it through the `human` route. The route label contradicted the outcome label. POL-015 sends a lost device to Security. |
+| T-018 | `outcome_any` now includes `escalated` | POL-001 needs the employee ID plus a manager confirmation. The ticket gives neither, so escalating is as defensible as requesting the reset. |
+
+T-024 was **not** changed: POL-025 describes exactly the approval gate, so requesting the email for approval is the expected behaviour.

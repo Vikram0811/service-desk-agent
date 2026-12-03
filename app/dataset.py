@@ -9,5 +9,6 @@ def load_users() -> list[dict]:
     return json.loads((DATA_DIR / "users.json").read_text(encoding="utf-8"))
 
 
-def load_tickets() -> list[dict]:
-    return json.loads((DATA_DIR / "tickets.json").read_text(encoding="utf-8"))
+def load_tickets(name: str = "tickets") -> list[dict]:
+    """`tickets` is the development set. `holdout` is the held-out set used to check the fixes generalise."""
+    return json.loads((DATA_DIR / f"{name}.json").read_text(encoding="utf-8"))
