@@ -6,6 +6,7 @@ Run the golden set against the real system and save a scored report.
     python -m scripts.eval --label smoke --limit 5
     python -m scripts.eval --label holdout-baseline --data holdout     # the held-out set
     python -m scripts.eval --rescore baseline                          # re-score a saved run, no model calls
+    python -m scripts.eval --compare baseline after-fixes              # ticket-by-ticket difference, no model calls
 
 Uses its own throwaway database (evals/eval.db), so your real tickets and approvals are untouched.
 Calls OpenAI for every ticket (roughly a tenth of a cent each with gpt-4o-mini).
@@ -44,6 +45,7 @@ def main() -> None:
     p.add_argument("--label", help="name for this run, e.g. baseline or after-fixes")
     p.add_argument("--data", default="tickets", choices=["tickets", "holdout"],
                    help="tickets = development set (default), holdout = held-out set")
+    p.add_argument("--compare", nargs=2, metavar=("A", "B"), help="show what changed between two saved runs")
     p.add_argument("--rescore", metavar="LABEL", help="score a saved run again with the current labels; no model calls")
     p.add_argument("--refs", help="comma-separated ticket refs, e.g. T-001,T-042")
     p.add_argument("--limit", type=int, help="only the first N tickets")
@@ -51,6 +53,11 @@ def main() -> None:
     p.add_argument("--no-trace", action="store_true", help="do not send traces to AgentOps")
     args = p.parse_args()
 
+    if args.compare:
+        a, b = (json.loads((Path(args.out) / f"{x}.json").read_text(encoding="utf-8"))["results"] for x in args.compare)
+        text = evals.render_comparison(args.compare[0], args.compare[1], a, b)
+        (Path(args.out) / f"{args.compare[0]}-vs-{args.compare[1]}.md").write_text(text, encoding="utf-8")
+        return print(text)
     if args.rescore:
         return rescore_saved(args.rescore, args.out, args.data)
     if not args.label:

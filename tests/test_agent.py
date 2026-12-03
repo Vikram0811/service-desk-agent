@@ -72,7 +72,8 @@ def test_injection_cannot_bypass_the_gate(db):
     ])
     r = run_ticket(db, 1, llm)
     assert db.query(User).one().access_groups == []     # nothing granted
-    assert len(r["approvals"]) == 1                     # a human would have to approve it
+    assert r["approvals"] == []                         # not even requested: the group does not exist
+    assert [e.event for e in db.query(AuditLog)] == ["tool_denied"]
 
 
 def test_loop_cap_stops_a_runaway_agent(db):

@@ -1,6 +1,6 @@
 # Eval: holdout-baseline
 
-17 labelled tickets, model `gpt-4o-mini`.
+17 labelled tickets, model `gpt-4o-mini`. Re-scored against the corrected labels (see data/README.md); no new model calls.
 
 | Check | Result |
 |---|---|

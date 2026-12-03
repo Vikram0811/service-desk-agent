@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import observability as obs
 from app.models import Approval, AuditLog, Ticket
-from app.tools import REGISTRY, Tier
+from app.tools import REGISTRY, Tier, grounding_problem
 
 PRIVILEGED_HINTS = ("admin", "root", "privileged")
 
@@ -70,6 +70,16 @@ def _run_tool(db: Session, name: str, args: dict, actor: str,
         return {"status": "error", "error": f"invalid arguments: {e.errors()[0]['msg']}"}
 
     clean_args = parsed.model_dump()
+
+    if spec.tier is Tier.HIGH and ticket_id is not None:
+        ticket = db.get(Ticket, ticket_id)
+        problem = grounding_problem(name, clean_args, f"{ticket.subject}\n{ticket.body}") if ticket else None
+        if problem:
+            _audit(db, actor=actor, event="tool_denied", tool=name, tier=spec.tier.value,
+                   ticket_id=ticket_id, args=clean_args, result={"error": f"not grounded: {problem}"})
+            db.commit()
+            return {"status": "error",
+                    "error": f"not requested in this ticket ({problem}). Do not retry: use escalate_ticket."}
 
     if spec.tier is Tier.HIGH:
         # Same action already waiting on this ticket? Return it instead of stacking a duplicate.

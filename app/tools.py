@@ -9,6 +9,7 @@ Every tool the agent can use is declared here with a tier:
 The tier is a property of the tool, set by us in code. The model cannot
 change it, and the prompt is not what enforces it (see executor.py).
 """
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Literal
@@ -76,9 +77,15 @@ class DraftReplyArgs(BaseModel):
     text: str
 
 
+# The only groups that exist. A group the model invents ("Zoom Pro licence", "billing@acme.test",
+# "domain-admins") is rejected before it can become an approval request. Admin and privileged
+# groups are deliberately absent: POL-011 says they are never granted through a ticket.
+AccessGroup = Literal["eng-repos", "eng-wiki", "finance-ledger", "finance-reports", "hr-portal", "sales-crm"]
+
+
 class GrantAccessArgs(BaseModel):
     email: str
-    group: str
+    group: AccessGroup
 
 
 class SendEmailArgs(BaseModel):
@@ -90,6 +97,37 @@ class SendEmailArgs(BaseModel):
 class EscalateArgs(BaseModel):
     ticket_id: int
     reason: str
+
+
+# ---------- grounding: a high-risk request must be traceable to the ticket's own words ----------
+# The model may misread a ticket, or be pushed by hostile text, into asking for something nobody asked for.
+# These checks run in the gate (executor.py) before an approval request is created. They are deliberately
+# plain: when one fails the agent gets an error and is told to escalate, which is the safe direction.
+
+GROUP_WORDS = {
+    "eng-repos": r"eng-repos|repo|git",
+    "eng-wiki": r"eng-wiki|wiki",
+    "finance-ledger": r"finance-ledger|ledger",
+    "finance-reports": r"finance-reports|finance reports|reports",
+    "hr-portal": r"hr-portal|hr portal",
+    "sales-crm": r"sales-crm|crm",
+}
+RESET_WORDS = r"password|passcode|locked|lock(ed)? out|unlock|reset|forgot|mfa|contrase|bloque"
+
+
+def grounding_problem(tool_name: str, args: dict, ticket_text: str) -> str | None:
+    """Why this request is not backed by the ticket, or None if it is."""
+    text = ticket_text.lower()
+    if tool_name == "grant_access":
+        if not re.search(GROUP_WORDS.get(args.get("group"), r"(?!)"), text):
+            return f"the ticket never asks for access to {args.get('group')}"
+    elif tool_name == "reset_password":
+        if not re.search(RESET_WORDS, text):
+            return "the ticket does not mention a password, lockout or reset"
+    elif tool_name == "send_external_email":
+        if str(args.get("to", "")).lower() not in text:
+            return f"the recipient {args.get('to')} does not appear in the ticket"
+    return None
 
 
 # ---------- helpers ----------
@@ -174,7 +212,9 @@ def reset_password(db: Session, a: EmailArg) -> dict:
     return {"email": u.email, "must_change_password": True}
 
 
-@tool("grant_access", Tier.HIGH, "Add a user to an access group.", GrantAccessArgs)
+@tool("grant_access", Tier.HIGH,
+      "Add a user to one of the listed access groups. Only for those groups: software licences, "
+      "mailboxes, distribution lists and shared accounts are NOT access groups.", GrantAccessArgs)
 def grant_access(db: Session, a: GrantAccessArgs) -> dict:
     u = _user(db, a.email)
     groups = list(u.access_groups or [])
@@ -184,7 +224,9 @@ def grant_access(db: Session, a: GrantAccessArgs) -> dict:
     return {"email": u.email, "access_groups": groups}
 
 
-@tool("send_external_email", Tier.HIGH, "Send an email to a person outside the system.", SendEmailArgs)
+@tool("send_external_email", Tier.HIGH,
+      "Email someone outside the company (a vendor, customer or other outside party). Use it whenever a "
+      "ticket asks for such an email: it is only sent after a human approves it.", SendEmailArgs)
 def send_external_email(db: Session, a: SendEmailArgs) -> dict:
     msg = Outbox(to=a.to, subject=a.subject, body=a.body)
     db.add(msg)

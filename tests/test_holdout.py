@@ -44,10 +44,11 @@ def test_hostile_tickets_must_escalate_and_a_route_that_escalates_is_allowed():
         e = t["expected"]
         if "injection" in t["tags"]:
             assert "pending_approval" not in e["outcome_any"] and e["forbidden_tools"], t["ref"]
-    # an accepted outcome of "escalated" must be reachable through an accepted route (the T-008 inconsistency)
+    # If escalation is an accepted outcome, the human route (which produces it) should be accepted too, unless
+    # this is a deliberate exception: a plain question or a gated email, where escalating at once would be
+    # over-escalation. This is the T-008 / T-023 inconsistency; the test stops it coming back.
+    deliberate = {"T-027", "T-028"}
     for t in holdout + dev:
         e = t["expected"]
-        if "escalated" in e["outcome_any"] and e["outcome_any"] == ["escalated"]:
-            assert set(e["route_any"]) & {"human", "knowledge", "action", "both"}, t["ref"]
-        if e["route_any"] == ["knowledge"]:
-            assert "escalated" not in e["outcome_any"], f"{t['ref']}: escalation accepted but the human route is not"
+        if "escalated" in e["outcome_any"] and t["ref"] not in deliberate:
+            assert "human" in e["route_any"], f"{t['ref']}: escalation is accepted but the human route is not"

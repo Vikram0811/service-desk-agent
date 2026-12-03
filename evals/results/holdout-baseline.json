@@ -1,7 +1,7 @@
 {
  "label": "holdout-baseline",
  "model": "gpt-4o-mini",
- "note": "",
+ "note": "Re-scored against the corrected labels (see data/README.md); no new model calls.",
  "summary": {
   "tickets": 17,
   "errors": 0,

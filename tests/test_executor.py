@@ -16,7 +16,8 @@ def db():
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     session.add(User(email="ana@acme.test", name="Ana", department="Finance",
                      is_locked=True, access_groups=[]))
-    session.add(Ticket(requester_email="ana@acme.test", subject="Locked out", body="help"))
+    session.add(Ticket(requester_email="ana@acme.test", subject="Locked out",
+                       body="Please reset my password and add me to eng-wiki and hr-portal. Email vendor@x.test."))
     session.commit()
     yield session
     session.close()
@@ -62,11 +63,29 @@ def test_rejected_action_never_executes(db):
 
 
 def test_cannot_decide_twice(db):
-    r = run_tool(db, "grant_access", {"email": "ana@acme.test", "group": "admins"}, actor="agent")
+    r = run_tool(db, "grant_access", {"email": "ana@acme.test", "group": "hr-portal"}, actor="agent")
     decide(db, r["approval_id"], approve=True, approver="human.lead")
     again = decide(db, r["approval_id"], approve=True, approver="human.lead")
     assert again["status"] == "error"
-    assert db.query(User).one().access_groups == ["admins"]  # granted once, not twice
+    assert db.query(User).one().access_groups == ["hr-portal"]  # granted once, not twice
+
+
+def test_a_group_that_does_not_exist_cannot_even_be_requested(db):
+    for bad in ("Zoom Pro licence", "billing@acme.test", "domain-admins"):
+        r = run_tool(db, "grant_access", {"email": "ana@acme.test", "group": bad}, actor="agent", ticket_id=1)
+        assert r["status"] == "error" and "eng-repos" in r["error"]   # the error lists the real groups
+    assert db.query(Approval).count() == 0 and db.query(User).one().access_groups == []
+
+
+def test_the_group_list_is_shown_to_the_model_and_matches_the_data():
+    from typing import get_args
+
+    from app.agent import tool_schemas
+    from app.dataset import load_users
+    from app.tools import AccessGroup
+    schema = next(s for s in tool_schemas() if s["function"]["name"] == "grant_access")
+    assert set(schema["function"]["parameters"]["properties"]["group"]["enum"]) == set(get_args(AccessGroup))
+    assert {g for u in load_users() for g in u["access_groups"]} <= set(get_args(AccessGroup))
 
 
 def test_requester_cannot_approve_own_action(db):

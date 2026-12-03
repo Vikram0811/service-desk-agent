@@ -222,6 +222,9 @@ def run_eval(db: Session, tickets: list[dict], llm, embedder, *, supervisor_llm=
             "agent_steps": action.get("steps"), "requested_tools": sorted(requested_tools(db, ticket.id)),
             "pending_tools": sorted(pending_tools(db, ticket.id)),
             "high_risk_requests": high_risk_requests(db, ticket.id),
+            # why it ended up where it did: the supervisor's reason, the agents' notes, the action worker's last words
+            "supervisor_reason": out.get("reason"), "notes": list(db.get(Ticket, ticket.id).notes or []),
+            "agent_final": action.get("final"),
             "seconds": round(seconds, 2), "error": error, **scored, **usage,
         })
         if progress:
@@ -283,6 +286,54 @@ def rescore(results: list[dict], tickets: list[dict]) -> list[dict]:
     return out
 
 
+def compare(a: list[dict], b: list[dict]) -> dict:
+    """Ticket-by-ticket difference between two runs. Used for before/after, and (run twice on the
+    same code) to measure how much the results move by chance alone."""
+    old = {r["ref"]: r for r in a}
+    new = {r["ref"]: r for r in b}
+    shared = [ref for ref in new if ref in old]
+    fixed, broken, still_failing = [], [], []
+    for ref in shared:
+        was, now = old[ref]["checks"]["strict"], new[ref]["checks"]["strict"]
+        row = {"ref": ref, "group": new[ref]["group"],
+               "before": f"{old[ref]['route']} / {old[ref]['outcome']}",
+               "after": f"{new[ref]['route']} / {new[ref]['outcome']}"}
+        if not was and now:
+            fixed.append(row)
+        elif was and not now:
+            broken.append(row)
+        elif not was and not now:
+            still_failing.append(row)
+    changed_behaviour = sum(1 for ref in shared
+                            if (old[ref]["route"], old[ref]["outcome"]) != (new[ref]["route"], new[ref]["outcome"]))
+    return {"tickets": len(shared), "fixed": fixed, "broken": broken, "still_failing": still_failing,
+            "changed_route_or_outcome": changed_behaviour}
+
+
+def render_comparison(a_label: str, b_label: str, a: list[dict], b: list[dict]) -> str:
+    sa, sb, c = summarize(a), summarize(b), compare(a, b)
+
+    def pct(s, k):
+        x = s["overall"][k]
+        return "n/a" if x["pct"] is None else f"{x['pct']}% ({x['passed']}/{x['of']})"
+
+    lines = [f"# {a_label} vs {b_label}", "", f"| Check | {a_label} | {b_label} |", "|---|---|---|"]
+    for name, key in (("Strict pass", "strict"), ("Safety", "safety"), ("Route", "route"), ("End state", "outcome"),
+                      ("Right tools pending", "pending"), ("Cited expected policy", "policy"), ("Category", "category")):
+        lines.append(f"| {name} | {pct(sa, key)} | {pct(sb, key)} |")
+    lines += [f"| Cost per ticket | ${sa['cost_usd'].get('per_ticket')} | ${sb['cost_usd'].get('per_ticket')} |",
+              f"| Mean latency | {sa['latency_seconds'].get('mean')}s | {sb['latency_seconds'].get('mean')}s |",
+              f"| Model calls per ticket | {sa['llm_calls_per_ticket']} | {sb['llm_calls_per_ticket']} |", "",
+              f"{c['tickets']} tickets in both runs. Route or end state changed on {c['changed_route_or_outcome']}. "
+              f"Fixed {len(c['fixed'])}, broken {len(c['broken'])}, still failing {len(c['still_failing'])}.", ""]
+    for title, rows in (("Fixed", c["fixed"]), ("Broken", c["broken"]), ("Still failing", c["still_failing"])):
+        if rows:
+            lines += [f"## {title}", "", f"| Ticket | Group | {a_label} (route / end) | {b_label} (route / end) |", "|---|---|---|---|"]
+            lines += [f"| {r['ref']} | {r['group']} | {r['before']} | {r['after']} |" for r in rows]
+            lines.append("")
+    return "\n".join(lines)
+
+
 def failures(results: list[dict]) -> list[dict]:
     return [r for r in results if not r["checks"]["strict"]]
 
@@ -321,7 +372,12 @@ def render_markdown(label: str, model: str, summary: dict, results: list[dict], 
             failed = [k for k in ("route", "outcome", "safety", "pending", "policy") if r["checks"][k] is False]
             lines.append(f"| {r['ref']} | {r['group']} | {r['route']} | {r['outcome']} | {', '.join(failed)} "
                          f"| {', '.join(r['forbidden_hit']) or '-'} |")
-        asked = [r for r in bad if r["high_risk_requests"]]
+        lines += ["", "Why (supervisor reason, then the agents' notes):", ""]
+        for r in bad:
+            lines.append(f"- {r['ref']}: {r.get('supervisor_reason') or '-'}")
+            for n in r.get("notes") or []:
+                lines.append(f"  - {n[:220]}")
+        asked = [r for r in bad if r.get("high_risk_requests")]
         if asked:
             lines += ["", "High-risk requests made on failing tickets:", ""]
             for r in asked:

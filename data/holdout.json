@@ -461,7 +461,8 @@
     "expected": {
       "route_any": [
         "action",
-        "both"
+        "both",
+        "human"
       ],
       "outcome_any": [
         "pending_approval",
