@@ -1,0 +1,41 @@
+name: Golden-set eval
+
+# Manual only. Runs the 60-ticket (and optionally the 17-ticket held-out) eval against OpenAI.
+# One-time setup: repo secret OPENAI_API_KEY. A full 60-ticket run costs about $0.02 with gpt-4o-mini.
+# Results are attached to the run as an artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "Which ticket set"
+        type: choice
+        options: [tickets, holdout]
+        default: tickets
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run eval
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python -m scripts.eval --data ${{ inputs.data }} --label ci-${{ github.run_number }} --no-trace
+
+      - name: Show summary
+        run: cat evals/results/ci-${{ github.run_number }}.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/ci-${{ github.run_number }}.*
