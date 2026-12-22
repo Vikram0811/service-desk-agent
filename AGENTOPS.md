@@ -1,6 +1,6 @@
 # AgentOps Tracing
 
-The agent can send traces to the [AgentOps](https://github.com/Vikram0811/AgentOps) platform: one trace per ticket, with a span for each model call, retrieval and tool run, plus token counts and cost.
+The agent can send traces to the [AgentOps](https://github.com/Vikram0811/agentops) platform: one trace per ticket, with a span for each model call, retrieval and tool run, plus token counts and cost.
 
 Tracing is **off by default**. It turns on only when `AGENTOPS_URL` is set and the `agentops-client` package is installed. If the server is down or the package is missing, the agent runs normally; tracing never breaks a request.
 

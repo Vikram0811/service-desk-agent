@@ -38,19 +38,7 @@ Run with Docker: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## How a ticket flows
 
-```
- Ticket
-   │
-   ▼
- Supervisor ── rules (injection, privileged access) ──► human
-   │  model decides route; any failure ──────────────► human
-   ├─► knowledge worker  ── policy search → cited draft reply
-   ├─► action worker     ── tools (max 6 steps)
-   │         read / low-risk ─► run at once
-   │         high-risk       ─► pending approval ─► person approves ─► tool runs
-   └─► both (knowledge, then action)
-                            every step ─► audit trail
-```
+![How a ticket flows through the supervisor, workers, approval gate and audit trail](assets/service_desk_workflow.png)
 
 More in [docs/WORKFLOW.md](docs/WORKFLOW.md) and [docs/AGENT_ROLES.md](docs/AGENT_ROLES.md).
 
@@ -84,6 +72,7 @@ The eval uses its own throwaway database, so your tickets are untouched. A full 
 app/              FastAPI app, supervisor, workers, tools, executor (approval gate)
   static/           the single-page UI
 data/             users, 60 dev tickets, 17 held-out tickets, 32 policy documents
+assets/           workflow diagram
 scripts/          seed_full, index_policies, handle_ticket, add_ticket, eval
 tests/            offline pytest suite (fake models)
 evals/results/    saved eval runs (.md and .json)
@@ -94,3 +83,9 @@ Dockerfile        container image
 ## Limitations
 
 Synthetic data, one model (`gpt-4o-mini`), basic sign-in, SQLite storage. The dev-set score is an upper bound because the set was used while tuning. Details in [docs/CHALLENGES.md](docs/CHALLENGES.md).
+
+---
+
+## License
+
+MIT License
